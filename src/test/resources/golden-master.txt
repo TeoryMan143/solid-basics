@@ -1,0 +1,44 @@
+[CreditCard] charged 95.96
+[DB] INSERT INTO orders (id, status, total) VALUES ('ORD-1', 'PAID', 95.96)
+[EMAIL] to ana@example.com: Order ORD-1 confirmed | Total: 95.96
+===== RECEIPT ORD-1 =====
+Keyboard x1 @ 49.99 = 49.99
+Mouse x2 @ 19.99 = 39.98
+Subtotal: 89.97
+Discount: -0.00
+Shipping: 5.99
+TOTAL: 95.96
+=========================
+
+[PayPal] charged 219.99
+[DB] INSERT INTO orders (id, status, total) VALUES ('ORD-2', 'PAID', 219.99)
+[EMAIL] to bob@example.com: Order ORD-2 confirmed | Total: 219.99
+[SMS] to +34 600 000 000: Order ORD-2 confirmed. Total: 219.99
+===== RECEIPT ORD-2 =====
+Monitor x1 @ 199.99 = 199.99
+Subtotal: 199.99
+Discount: -20.00
+Shipping: 40.00
+TOTAL: 219.99
+=========================
+
+[GiftCard] charged 78.99
+[DB] INSERT INTO orders (id, status, total) VALUES ('ORD-3', 'PAID', 78.99)
+[EMAIL] to carla@example.com: Order ORD-3 confirmed | Total: 78.99
+===== RECEIPT ORD-3 =====
+Book x2 @ 30.00 = 60.00
+Subtotal: 60.00
+Discount: -12.00
+Shipping: 30.99
+TOTAL: 78.99
+=========================
+
+[GiftCard] declined: balance 10.00 < 40.00
+Checkout failed for ORD-4
+
+Checkout failed for ORD-5
+
+[CreditCard] refunded 95.96
+[DB] UPDATE orders SET status = 'CANCELLED' WHERE id = 'ORD-1'
+[GiftCard] refunded 78.99 as store credit
+[DB] UPDATE orders SET status = 'CANCELLED' WHERE id = 'ORD-3'

@@ -1,5 +1,14 @@
 package com.example.checkout;
 
+import com.example.checkout.notify.EmailConfirmation;
+import com.example.checkout.notify.SmsConfirmation;
+import com.example.checkout.notify.SmsNotifier;
+import com.example.checkout.notify.SmtpEmailSender;
+import com.example.checkout.payment.PaymentMethodFactory;
+import com.example.checkout.payment.PaymentProcessor;
+import com.example.checkout.persistence.MySqlOrderRepository;
+import com.example.checkout.pricing.DiscountPolicies;
+import com.example.checkout.pricing.PriceCalculator;
 import com.example.checkout.shipping.ExpressShipping;
 import com.example.checkout.shipping.InternationalSurcharge;
 import com.example.checkout.shipping.StandardShipping;
@@ -10,7 +19,7 @@ import java.util.List;
 public class CheckoutApp {
 
     public static void main(String[] args) {
-        OrderService service = new OrderService();
+        OrderService service = createOrderService();
 
         for (Order order : sampleOrders()) {
             try {
@@ -23,6 +32,18 @@ public class CheckoutApp {
 
         service.cancel("ORD-1");
         service.cancel("ORD-3");
+    }
+
+    /** Composition root: the only place that knows the concrete classes. Spring/Guice/NestJS automate this. */
+    public static OrderService createOrderService() {
+        return new OrderService(
+                new PriceCalculator(DiscountPolicies.standard()),
+                new PaymentProcessor(PaymentMethodFactory.standard()),
+                new MySqlOrderRepository(),
+                List.of(
+                        new EmailConfirmation(new SmtpEmailSender()),
+                        new SmsConfirmation(new SmsNotifier()),
+                        new ReceiptPrinter()));
     }
 
     private static List<Order> sampleOrders() {

@@ -5,6 +5,6 @@ final class TestFixtures {
     private TestFixtures() {}
 
     static OrderService orderService() {
-        return new OrderService();
+        return CheckoutApp.createOrderService();
     }
 }

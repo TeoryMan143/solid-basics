@@ -1,27 +1,25 @@
 package com.example.checkout;
 
-import com.example.checkout.notify.EmailConfirmation;
-import com.example.checkout.notify.SmsConfirmation;
-import com.example.checkout.notify.SmsNotifier;
-import com.example.checkout.notify.SmtpEmailSender;
-import com.example.checkout.payment.PaymentMethodFactory;
 import com.example.checkout.payment.PaymentProcessor;
-import com.example.checkout.persistence.MySqlOrderRepository;
-import com.example.checkout.pricing.DiscountPolicies;
 import com.example.checkout.pricing.PriceBreakdown;
 import com.example.checkout.pricing.PriceCalculator;
 
 import java.util.List;
 
-/** Only knows the order of the steps; each step is someone else's job (Facade). */
+/** Only knows the order of the steps; each step is someone else's job (Facade). Creates nothing itself. */
 public class OrderService {
-    private final PriceCalculator priceCalculator = new PriceCalculator(DiscountPolicies.standard());
-    private final PaymentProcessor paymentProcessor = new PaymentProcessor(PaymentMethodFactory.standard());
-    private final MySqlOrderRepository repository = new MySqlOrderRepository();
-    private final List<OrderPlacedListener> listeners = List.of(
-            new EmailConfirmation(new SmtpEmailSender()),
-            new SmsConfirmation(new SmsNotifier()),
-            new ReceiptPrinter());
+    private final PriceCalculator priceCalculator;
+    private final PaymentProcessor paymentProcessor;
+    private final OrderRepository repository;
+    private final List<OrderPlacedListener> listeners;
+
+    public OrderService(PriceCalculator priceCalculator, PaymentProcessor paymentProcessor,
+                        OrderRepository repository, List<OrderPlacedListener> listeners) {
+        this.priceCalculator = priceCalculator;
+        this.paymentProcessor = paymentProcessor;
+        this.repository = repository;
+        this.listeners = listeners;
+    }
 
     public Order checkout(Order order) {
         validate(order);

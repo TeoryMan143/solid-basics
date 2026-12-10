@@ -1,6 +1,7 @@
 package com.example.checkout;
 
-import com.example.checkout.shipping.InternationalExpressOrder;
+import com.example.checkout.shipping.ExpressShipping;
+import com.example.checkout.shipping.InternationalSurcharge;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -55,7 +56,7 @@ class CheckoutCharacterizationTest {
 
     @Test
     void internationalExpressChargesExpressPlusCustoms() {
-        Order order = order(new InternationalExpressOrder("T-3"), CustomerType.REGULAR, "10.00");
+        Order order = order(new Order("T-3", new InternationalSurcharge(new ExpressShipping())), CustomerType.REGULAR, "10.00");
 
         Order paid = TestFixtures.orderService().checkout(order);
 

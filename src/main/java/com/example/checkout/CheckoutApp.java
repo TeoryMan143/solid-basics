@@ -1,8 +1,8 @@
 package com.example.checkout;
 
-import com.example.checkout.shipping.ExpressOrder;
-import com.example.checkout.shipping.InternationalExpressOrder;
-import com.example.checkout.shipping.InternationalOrder;
+import com.example.checkout.shipping.ExpressShipping;
+import com.example.checkout.shipping.InternationalSurcharge;
+import com.example.checkout.shipping.StandardShipping;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -30,15 +30,15 @@ public class CheckoutApp {
         keyboardAndMice.addItem(new Item("Keyboard", new BigDecimal("49.99"), 1));
         keyboardAndMice.addItem(new Item("Mouse", new BigDecimal("19.99"), 2));
 
-        Order monitor = order(new InternationalExpressOrder("ORD-2"), "bob@example.com", CustomerType.VIP, PaymentType.PAYPAL);
+        Order monitor = order(new Order("ORD-2", new InternationalSurcharge(new ExpressShipping())), "bob@example.com", CustomerType.VIP, PaymentType.PAYPAL);
         monitor.setCustomerPhone("+34 600 000 000");
         monitor.addItem(new Item("Monitor", new BigDecimal("199.99"), 1));
 
-        Order books = order(new InternationalOrder("ORD-3"), "carla@example.com", CustomerType.EMPLOYEE, PaymentType.GIFT_CARD);
+        Order books = order(new Order("ORD-3", new InternationalSurcharge(new StandardShipping())), "carla@example.com", CustomerType.EMPLOYEE, PaymentType.GIFT_CARD);
         books.setGiftCardBalance(new BigDecimal("100.00"));
         books.addItem(new Item("Book", new BigDecimal("30.00"), 2));
 
-        Order pens = order(new ExpressOrder("ORD-4"), "dan@example.com", CustomerType.REGULAR, PaymentType.GIFT_CARD);
+        Order pens = order(new Order("ORD-4", new ExpressShipping()), "dan@example.com", CustomerType.REGULAR, PaymentType.GIFT_CARD);
         pens.setGiftCardBalance(new BigDecimal("10.00"));
         pens.addItem(new Item("Pen", new BigDecimal("2.50"), 10));
 

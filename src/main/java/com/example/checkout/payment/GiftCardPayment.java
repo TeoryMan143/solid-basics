@@ -2,7 +2,7 @@ package com.example.checkout.payment;
 
 import java.math.BigDecimal;
 
-public class GiftCardPayment extends PaymentMethod {
+public class GiftCardPayment implements PaymentMethod {
     private BigDecimal balance;
 
     public GiftCardPayment(BigDecimal balance) {
@@ -22,6 +22,7 @@ public class GiftCardPayment extends PaymentMethod {
 
     @Override
     public void refund(BigDecimal amount) {
-        throw new UnsupportedOperationException("Gift cards cannot be refunded");
+        balance = balance.add(amount);
+        System.out.println("[GiftCard] refunded " + amount + " as store credit");
     }
 }

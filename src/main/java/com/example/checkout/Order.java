@@ -1,13 +1,15 @@
 package com.example.checkout;
 
+import com.example.checkout.shipping.ShippingFee;
+import com.example.checkout.shipping.StandardShipping;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
 public class Order {
-    public static final BigDecimal STANDARD_SHIPPING = new BigDecimal("5.99");
-
     private final String id;
+    private final ShippingFee shippingFee;
     private final List<Item> items = new ArrayList<>();
     private String customerEmail;
     private String customerPhone;
@@ -21,11 +23,16 @@ public class Order {
     private OrderStatus status = OrderStatus.NEW;
 
     public Order(String id) {
+        this(id, new StandardShipping());
+    }
+
+    public Order(String id, ShippingFee shippingFee) {
         this.id = id;
+        this.shippingFee = shippingFee;
     }
 
     public BigDecimal getShippingCost() {
-        return STANDARD_SHIPPING;
+        return shippingFee.cost();
     }
 
     public void addItem(Item item) {

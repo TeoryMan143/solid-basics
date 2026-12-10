@@ -1,6 +1,5 @@
 package com.example.checkout;
 
-import com.example.checkout.notify.NotificationChannel;
 import com.example.checkout.notify.SmsNotifier;
 import com.example.checkout.notify.SmtpEmailSender;
 import com.example.checkout.payment.CreditCardPayment;
@@ -12,121 +11,102 @@ import com.example.checkout.persistence.MySqlOrderRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-// Handles orders
 public class OrderService {
+    private static final BigDecimal VIP_DISCOUNT_RATE = new BigDecimal("0.10");
+    private static final BigDecimal EMPLOYEE_DISCOUNT_RATE = new BigDecimal("0.20");
+    private static final String RECEIPT_FOOTER = "=========================";
 
-    private MySqlOrderRepository repo = new MySqlOrderRepository();
+    private final MySqlOrderRepository repository = new MySqlOrderRepository();
 
-    // process the order. returns null if something went wrong
-    public Order proc(Order o) {
-        // check order
-        if (o.getItems() == null || o.getItems().isEmpty()) {
-            return null;
-        }
-        if (o.getCustomerEmail() == null) {
-            return null;
-        }
+    public Order checkout(Order order) {
+        validate(order);
 
-        // calculate subtotal
-        BigDecimal tmp = BigDecimal.ZERO;
-        for (Item i : o.getItems()) {
-            tmp = tmp.add(i.getPrice().multiply(BigDecimal.valueOf(i.getQty())));
-        }
+        BigDecimal subtotal = calculateSubtotal(order);
+        BigDecimal discount = calculateDiscount(order.getCustomerType(), subtotal);
+        BigDecimal shipping = order.getShippingCost();
+        BigDecimal total = subtotal.subtract(discount).add(shipping);
 
-        // calculate discount
-        BigDecimal d;
-        if (o.getCustomerType().equals("VIP")) {
-            d = tmp.multiply(new BigDecimal("0.1"));
-        } else if (o.getCustomerType().equals("EMPLOYEE")) {
-            d = tmp.multiply(new BigDecimal("0.2"));
-        } else {
-            d = BigDecimal.ZERO;
-        }
-        d = d.setScale(2, RoundingMode.HALF_UP);
-
-        // shipping
-        BigDecimal s = o.getShippingCost();
-
-        // total
-        BigDecimal total = tmp.subtract(d).add(s);
-
-        // pay
-        PaymentMethod pm;
-        if (o.getPaymentType().equals("CREDIT_CARD")) {
-            pm = new CreditCardPayment();
-        } else if (o.getPaymentType().equals("PAYPAL")) {
-            pm = new PayPalPayment();
-        } else if (o.getPaymentType().equals("GIFT_CARD")) {
-            pm = new GiftCardPayment(o.getGiftCardBalance());
-        } else {
-            return null;
-        }
-        boolean ok = pm.pay(total);
-        if (!ok) {
-            return null;
-        }
-
-        // update order
-        o.setSubtotal(tmp);
-        o.setDiscount(d);
-        o.setShipping(s);
-        o.setTotal(total);
-        o.setStatus("PAID");
-
-        // save
-        repo.save(o);
-
-        // send notifications
-        if (o.getCustomerEmail() != null) {
-            NotificationChannel n = new SmtpEmailSender();
-            n.sendEmail(o.getCustomerEmail(), "Order " + o.getId() + " confirmed", "Total: " + total);
-        }
-        if (o.getCustomerPhone() != null) {
-            NotificationChannel n = new SmsNotifier();
-            n.sendSms(o.getCustomerPhone(), "Order " + o.getId() + " confirmed. Total: " + total);
-        }
-
-        // print receipt
-        System.out.println("===== RECEIPT " + o.getId() + " =====");
-        for (Item i : o.getItems()) {
-            System.out.println(i.getName() + " x" + i.getQty() + " @ " + i.getPrice() + " = "
-                    + i.getPrice().multiply(BigDecimal.valueOf(i.getQty())));
-        }
-        System.out.println("Subtotal: " + tmp);
-        System.out.println("Discount: -" + d);
-        System.out.println("Shipping: " + s);
-        System.out.println("TOTAL: " + total);
-        System.out.println("=========================");
-
-        return o;
+        charge(order, total);
+        order.markPaid(subtotal, discount, shipping, total);
+        repository.save(order);
+        sendConfirmations(order);
+        printReceipt(order);
+        return order;
     }
 
-    // cancel the order and give the money back
-    public void cancel(String id) {
-        Order o = repo.find(id);
-        if (o == null) {
-            return;
-        }
+    public void cancel(String orderId) {
+        Order order = repository.findById(orderId)
+                .orElseThrow(() -> new CheckoutException("Order " + orderId + " not found"));
 
-        PaymentMethod pm;
-        if (o.getPaymentType().equals("CREDIT_CARD")) {
-            pm = new CreditCardPayment();
-        } else if (o.getPaymentType().equals("PAYPAL")) {
-            pm = new PayPalPayment();
-        } else if (o.getPaymentType().equals("GIFT_CARD")) {
-            pm = new GiftCardPayment(o.getGiftCardBalance());
+        PaymentMethod payment = createPaymentMethod(order);
+        // Still an LSP smell: GiftCardPayment.refund throws, so we have to special-case it (fixed in step 4).
+        if (payment instanceof GiftCardPayment) {
+            System.out.println("[GiftCard] refunded " + order.getTotal() + " as store credit");
         } else {
-            return;
+            payment.refund(order.getTotal());
         }
 
-        // gift cards blow up on refund, so handle them here
-        if (pm instanceof GiftCardPayment) {
-            System.out.println("[GiftCard] refunded " + o.getTotal() + " as store credit");
-        } else {
-            pm.refund(o.getTotal());
-        }
+        order.markCancelled();
+        repository.save(order);
+    }
 
-        o.setStatus("CANCELLED");
-        repo.save(o);
+    private static void validate(Order order) {
+        if (order.getItems().isEmpty()) {
+            throw new CheckoutException("Order " + order.getId() + " has no items");
+        }
+        if (order.getCustomerEmail() == null) {
+            throw new CheckoutException("Order " + order.getId() + " has no customer email");
+        }
+    }
+
+    private static BigDecimal calculateSubtotal(Order order) {
+        return order.getItems().stream()
+                .map(Item::lineTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private static BigDecimal calculateDiscount(CustomerType customerType, BigDecimal subtotal) {
+        BigDecimal rate = switch (customerType) {
+            case REGULAR -> BigDecimal.ZERO;
+            case VIP -> VIP_DISCOUNT_RATE;
+            case EMPLOYEE -> EMPLOYEE_DISCOUNT_RATE;
+        };
+        return subtotal.multiply(rate).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private static void charge(Order order, BigDecimal amount) {
+        boolean approved = createPaymentMethod(order).pay(amount);
+        if (!approved) {
+            throw new CheckoutException("Payment declined for order " + order.getId());
+        }
+    }
+
+    private static PaymentMethod createPaymentMethod(Order order) {
+        return switch (order.getPaymentType()) {
+            case CREDIT_CARD -> new CreditCardPayment();
+            case PAYPAL -> new PayPalPayment();
+            case GIFT_CARD -> new GiftCardPayment(order.getGiftCardBalance());
+        };
+    }
+
+    private static void sendConfirmations(Order order) {
+        String confirmation = "Order " + order.getId() + " confirmed";
+        new SmtpEmailSender().sendEmail(order.getCustomerEmail(), confirmation, "Total: " + order.getTotal());
+        if (order.getCustomerPhone() != null) {
+            new SmsNotifier().sendSms(order.getCustomerPhone(), confirmation + ". Total: " + order.getTotal());
+        }
+    }
+
+    private static void printReceipt(Order order) {
+        System.out.println("===== RECEIPT " + order.getId() + " =====");
+        for (Item item : order.getItems()) {
+            System.out.println(item.getName() + " x" + item.getQuantity() + " @ " + item.getPrice()
+                    + " = " + item.lineTotal());
+        }
+        System.out.println("Subtotal: " + order.getSubtotal());
+        System.out.println("Discount: -" + order.getDiscount());
+        System.out.println("Shipping: " + order.getShipping());
+        System.out.println("TOTAL: " + order.getTotal());
+        System.out.println(RECEIPT_FOOTER);
     }
 }

@@ -4,8 +4,9 @@ import com.example.checkout.Order;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
-// Pretends to talk to MySQL: prints the SQL and keeps rows in memory.
+/** Pretends to talk to MySQL: prints the SQL and keeps rows in memory. */
 public class MySqlOrderRepository {
     private final Map<String, Order> table = new HashMap<>();
 
@@ -20,8 +21,7 @@ public class MySqlOrderRepository {
         table.put(order.getId(), order);
     }
 
-    // returns null if not found
-    public Order find(String id) {
-        return table.get(id);
+    public Optional<Order> findById(String id) {
+        return Optional.ofNullable(table.get(id));
     }
 }

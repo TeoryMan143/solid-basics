@@ -10,7 +10,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Safety net for the refactoring. The golden-master test must stay green and unchanged at every step:
@@ -35,9 +35,9 @@ class CheckoutCharacterizationTest {
 
     @Test
     void vipGetsTenPercentOff() {
-        Order order = order(new Order("T-1"), "VIP", "100.00");
+        Order order = order(new Order("T-1"), CustomerType.VIP, "100.00");
 
-        Order paid = TestFixtures.orderService().proc(order);
+        Order paid = TestFixtures.orderService().checkout(order);
 
         assertEquals(new BigDecimal("10.00"), paid.getDiscount());
         assertEquals(new BigDecimal("95.99"), paid.getTotal());
@@ -45,9 +45,9 @@ class CheckoutCharacterizationTest {
 
     @Test
     void employeeGetsTwentyPercentOff() {
-        Order order = order(new Order("T-2"), "EMPLOYEE", "100.00");
+        Order order = order(new Order("T-2"), CustomerType.EMPLOYEE, "100.00");
 
-        Order paid = TestFixtures.orderService().proc(order);
+        Order paid = TestFixtures.orderService().checkout(order);
 
         assertEquals(new BigDecimal("20.00"), paid.getDiscount());
         assertEquals(new BigDecimal("85.99"), paid.getTotal());
@@ -55,9 +55,9 @@ class CheckoutCharacterizationTest {
 
     @Test
     void internationalExpressChargesExpressPlusCustoms() {
-        Order order = order(new InternationalExpressOrder("T-3"), "REGULAR", "10.00");
+        Order order = order(new InternationalExpressOrder("T-3"), CustomerType.REGULAR, "10.00");
 
-        Order paid = TestFixtures.orderService().proc(order);
+        Order paid = TestFixtures.orderService().checkout(order);
 
         assertEquals(new BigDecimal("40.00"), paid.getShipping());
         assertEquals(new BigDecimal("50.00"), paid.getTotal());
@@ -67,26 +67,26 @@ class CheckoutCharacterizationTest {
     void orderWithoutItemsIsRejected() {
         Order order = new Order("T-4");
         order.setCustomerEmail("test@example.com");
-        order.setCustomerType("REGULAR");
-        order.setPaymentType("CREDIT_CARD");
+        order.setCustomerType(CustomerType.REGULAR);
+        order.setPaymentType(PaymentType.CREDIT_CARD);
 
-        assertNull(TestFixtures.orderService().proc(order));
+        assertThrows(CheckoutException.class, () -> TestFixtures.orderService().checkout(order));
     }
 
     @Test
     void giftCardWithoutEnoughBalanceIsDeclined() {
-        Order order = order(new Order("T-5"), "REGULAR", "10.00");
-        order.setPaymentType("GIFT_CARD");
+        Order order = order(new Order("T-5"), CustomerType.REGULAR, "10.00");
+        order.setPaymentType(PaymentType.GIFT_CARD);
         order.setGiftCardBalance(new BigDecimal("5.00"));
 
-        assertNull(TestFixtures.orderService().proc(order));
+        assertThrows(CheckoutException.class, () -> TestFixtures.orderService().checkout(order));
     }
 
-    private static Order order(Order order, String customerType, String price) {
+    private static Order order(Order order, CustomerType customerType, String price) {
         order.setCustomerEmail("test@example.com");
         order.setCustomerType(customerType);
-        order.setPaymentType("CREDIT_CARD");
-        order.getItems().add(new Item("Thing", new BigDecimal(price), 1));
+        order.setPaymentType(PaymentType.CREDIT_CARD);
+        order.addItem(new Item("Thing", new BigDecimal(price), 1));
         return order;
     }
 

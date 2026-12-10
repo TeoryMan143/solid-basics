@@ -4,9 +4,9 @@ import java.math.BigDecimal;
 
 public abstract class PaymentMethod {
 
-    // charges the amount, returns true if it worked
+    /** @return true if the provider approved the charge */
     public abstract boolean pay(BigDecimal amount);
 
-    // gives the money back
+    /** Returns the amount to the customer. */
     public abstract void refund(BigDecimal amount);
 }

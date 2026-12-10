@@ -1,10 +1,11 @@
 package com.example.checkout;
 
 /** Reason to change: the receipt layout (legal / design). */
-public class ReceiptPrinter {
+public class ReceiptPrinter implements OrderPlacedListener {
     private static final String FOOTER = "=========================";
 
-    public void print(Order order) {
+    @Override
+    public void onOrderPlaced(Order order) {
         System.out.println("===== RECEIPT " + order.getId() + " =====");
         for (Item item : order.getItems()) {
             System.out.println(item.getName() + " x" + item.getQuantity() + " @ " + item.getPrice()
